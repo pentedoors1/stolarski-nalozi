@@ -9,15 +9,15 @@
   "lang": "bs",
   "icons": [
     {
-      "src": "./img_2_1796172791137.jpg",
+      "src": "./icon.png",
       "sizes": "192x192",
-      "type": "image/jpeg",
+      "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "./img_2_1796172791137.jpg",
+      "src": "./icon.png",
       "sizes": "512x512",
-      "type": "image/jpeg",
+      "type": "image/png",
       "purpose": "any"
     }
   ]
