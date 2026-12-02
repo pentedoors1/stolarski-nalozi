@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="bs">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0"><link rel="manifest" href="./manifest.webmanifest"><meta name="theme-color" content="#5b3b24">
+<title>Stolarski nalozi</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:Arial,sans-serif;background:#f4f1eb;color:#2d2925}
+header{background:#5b3b24;color:#fff;padding:18px 16px;position:sticky;top:0;z-index:5}
+header h1{margin:0;font-size:22px}header p{margin:5px 0 0;opacity:.8;font-size:13px}
+.container{max-width:1100px;margin:auto;padding:16px}
+.card{background:#fff;border-radius:14px;padding:16px;margin-bottom:14px;box-shadow:0 2px 8px #00000012}
+h2{font-size:17px;margin:0 0 13px;color:#5b3b24}
+.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+label{font-size:12px;font-weight:bold;color:#665b52;display:block;margin-bottom:4px}
+input,select,textarea{width:100%;padding:10px;border:1px solid #d8d0c7;border-radius:8px;font-size:14px;background:#fff}
+textarea{min-height:70px;resize:vertical}
+button{border:0;border-radius:9px;padding:10px 14px;font-weight:bold;cursor:pointer}
+.primary{background:#6b472b;color:#fff}.secondary{background:#e9e2d9;color:#493a2f}.danger{background:#b9473c;color:#fff}
+.actions{display:flex;gap:8px;flex-wrap:wrap}.door{border:1px solid #ddd3c8;border-radius:12px;padding:13px;margin-top:12px;background:#fcfbf9}
+.door-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}.door-title{font-weight:bold;color:#5b3b24}
+.total{font-size:20px;font-weight:bold;color:#5b3b24}
+table{width:100%;border-collapse:collapse;font-size:13px}th,td{border-bottom:1px solid #e5ded6;padding:8px;text-align:left}th{background:#f5f0ea}
+.small{font-size:12px;color:#776e66}.hidden{display:none}
+#list button{margin-right:5px;margin-bottom:5px}
+@media(max-width:650px){.grid{grid-template-columns:1fr}header h1{font-size:19px}table{display:block;overflow-x:auto;white-space:nowrap}}
+@media print{header,.no-print,.actions{display:none!important}.card{box-shadow:none;border:1px solid #ddd}.container{max-width:none}.door{break-inside:avoid}}
+</style>
+</head>
+<body>
+<header>
+<h1>🪵 Stolarski nalozi</h1>
+<p>Izrada i evidencija naloga za vrata</p>
+</header>
+
+<div class="container">
+<div class="card no-print">
+<h2>Novi nalog</h2>
+<div class="grid">
+<div><label>Broj naloga</label><input id="orderNo" readonly title="Broj se automatski dodjeljuje"></div>
+<div><label>Datum</label><input id="date" type="date"></div>
+<div><label>Kupac</label><input id="customer" placeholder="Ime i prezime"></div>
+<div><label>Telefon</label><input id="phone"></div>
+<div><label>Objekat / adresa</label><input id="address"></div>
+<div><label>Status</label><select id="status"><option>Novi</option><option>U mjerenju</option><option>U izradi</option><option>Završeno</option><option>Isporučeno</option><option>Plaćeno</option></select></div>
+</div>
+</div>
+
+<div class="card">
+<h2>Vrata u nalogu</h2>
+<div id="doors"></div>
+<div class="actions no-print" style="margin-top:12px">
+<button class="primary" onclick="addDoor()">+ Dodaj vrata</button>
+</div>
+</div>
+
+<div class="card">
+<h2>Zajednički zahtjevi</h2>
+<div class="grid">
+<div><label>Materijal</label><input id="material" placeholder="npr. MDF, puno drvo..."></div>
+<div><label>Boja / dekor</label><input id="color"></div>
+<div><label>Završna obrada</label><input id="finish" placeholder="mat, lakirano..."></div>
+<div><label>Okov</label><input id="hardware" placeholder="kvake, šarke, brave..."></div>
+</div>
+<label style="margin-top:10px">Napomena</label>
+<textarea id="notes"></textarea>
+</div>
+
+<div class="card">
+<h2>Finansije</h2>
+<div class="grid">
+<div><label>Avans (KM)</label><input id="deposit" type="number" step="0.01" value="0" oninput="calcTotal()"></div>
+<div><label>Ukupno (KM)</label><div class="total" id="total">0,00 KM</div></div>
+<div><label>Preostalo (KM)</label><div class="total" id="remaining">0,00 KM</div></div>
+</div>
+</div>
+
+<div class="card no-print">
+<div class="actions">
+<button class="primary" onclick="saveOrder()">💾 Sačuvaj nalog</button>
+<button class="secondary" onclick="newOrder()">🆕 Novi nalog</button>
+<button class="secondary" onclick="window.print()">🖨️ Štampaj / PDF</button>
+</div>
+<p class="small">Nalozi se čuvaju lokalno u ovom pregledniku. Za dugoročno čuvanje napravi sigurnosnu kopiju podataka.</p>
+</div>
+
+<div class="card no-print" id="list">
+<h2>Sačuvani nalozi</h2>
+<div id="ordersList"></div>
+</div>
+</div>
+
+<script>
+let doors=[];
+let editingId=null;
+
+function today(){return new Date().toISOString().slice(0,10)}
+function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,7)}
+function euro(n){return Number(n||0).toLocaleString('bs-BA',{minimumFractionDigits:2,maximumFractionDigits:2})+' KM'}
+
+function addDoor(data={}){
+ const id=uid();
+ doors.push({id,room:'',width:'',height:'',wall:'',leafWidth:'',leafHeight:'',thickness:'',side:'',opening:'',model:'',glass:'',price:'',note:'',...data});
+ renderDoors();
+}
+function removeDoor(id){doors=doors.filter(d=>d.id!==id);renderDoors();calcTotal()}
+function renderDoors(){
+ const box=document.getElementById('doors');
+ box.innerHTML='';
+ doors.forEach((d,i)=>{
+ const el=document.createElement('div');el.className='door';
+ el.innerHTML=`
+ <div class="door-head"><div class="door-title">Vrata ${i+1}</div>
+ <button class="danger no-print" onclick="removeDoor('${d.id}')">Obriši</button></div>
+ <div class="grid">
+ <div><label>Prostorija / pozicija</label><input data-k="${d.id}" data-f="room" value="${esc(d.room)}"></div>
+ <div><label>Širina otvora (cm)</label><input type="number" data-k="${d.id}" data-f="width" value="${esc(d.width)}"></div>
+ <div><label>Visina otvora (cm)</label><input type="number" data-k="${d.id}" data-f="height" value="${esc(d.height)}"></div>
+ <div><label>Debljina zida (cm)</label><input type="number" data-k="${d.id}" data-f="wall" value="${esc(d.wall)}"></div>
+ <div><label>Otvaranje</label><select data-k="${d.id}" data-f="side">${opts(['Lijevo','Desno','Dvokrilna','Klizna'],d.side)}</select></div>
+ <div><label>Smjer</label><select data-k="${d.id}" data-f="opening">${opts(['Prema unutra','Prema van','Obostrano'],d.opening)}</select></div>
+ <div><label>Staklo</label><input data-k="${d.id}" data-f="glass" value="${esc(d.glass)}" placeholder="bez / mat / prozirno..."></div>
+ <div><label>Cijena (KM)</label><input type="number" step="0.01" data-k="${d.id}" data-f="price" value="${esc(d.price)}"></div>
+ </div>
+ <label style="margin-top:10px">Posebna napomena</label>
+ <textarea data-k="${d.id}" data-f="note">${esc(d.note)}</textarea>`;
+ box.appendChild(el);
+ });
+ box.querySelectorAll('[data-f]').forEach(x=>x.addEventListener('input',()=>{
+   const d=doors.find(q=>q.id===x.dataset.k); if(d){d[x.dataset.f]=x.value;calcTotal();}
+ }));
+}
+function esc(v){return String(v??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;')}
+function opts(a,v){return '<option value="">--</option>'+a.map(x=>`<option ${x===v?'selected':''}>${x}</option>`).join('')}
+function calcTotal(){
+ let t=doors.reduce((s,d)=>s+Number(d.price||0),0);
+ document.getElementById('total').textContent=euro(t);
+ let dep=Number(document.getElementById('deposit').value||0);
+ document.getElementById('remaining').textContent=euro(t-dep);
+ return t;
+}
+function getForm(){
+ return {id:editingId||uid(),orderNo:document.getElementById('orderNo').value||nextNo(),
+ date:document.getElementById('date').value,customer:document.getElementById('customer').value,
+ phone:document.getElementById('phone').value,address:document.getElementById('address').value,
+ status:document.getElementById('status').value,material:document.getElementById('material').value,
+ color:document.getElementById('color').value,finish:document.getElementById('finish').value,
+ hardware:document.getElementById('hardware').value,notes:document.getElementById('notes').value,
+ deposit:Number(document.getElementById('deposit').value||0),total:calcTotal(),doors:JSON.parse(JSON.stringify(doors))}
+}
+function saveOrder(){
+ const o=getForm();let a=JSON.parse(localStorage.getItem('stolarski_nalozi')||'[]');
+ const idx=a.findIndex(x=>x.id===o.id); if(idx>=0)a[idx]=o;else a.unshift(o);
+ localStorage.setItem('stolarski_nalozi',JSON.stringify(a));editingId=o.id;renderList();alert('Nalog je sačuvan.');
+}
+function nextNo(){
+ const year=new Date().getFullYear();
+ const a=JSON.parse(localStorage.getItem('stolarski_nalozi')||'[]');
+ let max=0;
+ a.forEach(o=>{
+   const m=String(o.orderNo||'').match(new RegExp('^NAL-'+year+'-(\\d+)$'));
+   if(m) max=Math.max(max,Number(m[1]));
+ });
+ return 'NAL-'+year+'-'+String(max+1).padStart(3,'0');
+}
+function newOrder(){
+ editingId=null;doors=[];document.getElementById('orderNo').value=nextNo();document.getElementById('date').value=today();
+ ['customer','phone','address','material','color','finish','hardware','notes'].forEach(id=>document.getElementById(id).value='');
+ document.getElementById('status').value='Novi';document.getElementById('deposit').value=0;addDoor();calcTotal();
+}
+function loadOrder(id){
+ const o=JSON.parse(localStorage.getItem('stolarski_nalozi')||'[]').find(x=>x.id===id);if(!o)return;
+ editingId=o.id;
+ ['orderNo','date','customer','phone','address','status','material','color','finish','hardware','notes','deposit'].forEach(id=>document.getElementById(id).value=o[id]??'');
+ doors=o.doors||[];renderDoors();calcTotal();window.scrollTo({top:0,behavior:'smooth'});
+}
+function deleteOrder(id){
+ if(!confirm('Obrisati ovaj nalog?'))return;
+ let a=JSON.parse(localStorage.getItem('stolarski_nalozi')||'[]').filter(x=>x.id!==id);
+ localStorage.setItem('stolarski_nalozi',JSON.stringify(a));renderList();
+}
+function renderList(){
+ const a=JSON.parse(localStorage.getItem('stolarski_nalozi')||'[]');
+ const box=document.getElementById('ordersList');
+ if(!a.length){box.innerHTML='<p class="small">Još nema sačuvanih naloga.</p>';return}
+ box.innerHTML='<table><thead><tr><th>Nalog</th><th>Kupac</th><th>Datum</th><th>Status</th><th>Vrata</th><th>Ukupno</th><th></th></tr></thead><tbody>'+
+ a.map(o=>`<tr><td>${esc(o.orderNo)}</td><td>${esc(o.customer)}</td><td>${esc(o.date)}</td><td>${esc(o.status)}</td><td>${o.doors?.length||0}</td><td>${euro(o.total)}</td><td><button class="secondary" onclick="loadOrder('${o.id}')">Otvori</button><button class="danger" onclick="deleteOrder('${o.id}')">Obriši</button></td></tr>`).join('')+
+ '</tbody></table>';
+}
+document.getElementById('date').value=today();document.getElementById('orderNo').value=nextNo();addDoor();renderList();
+</script>
+<script>if("serviceWorker"in navigator)navigator.serviceWorker.register("./sw.js");</script></body>
+</html>
